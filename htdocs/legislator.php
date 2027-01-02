@@ -22,29 +22,18 @@ $database->connect_mysqli();
 resume_session();
 
 // LOCALIZE AND CLEAN UP VARIABLES
-$shortname = mysqli_real_escape_string($GLOBALS['db'], $_REQUEST['shortname']);
+$shortname = is_string($_REQUEST['shortname'] ?? null) ? $_REQUEST['shortname'] : '';
 
-// Get the legislator's info. from the API.
-// We append a query string, containing the current time, to avoid getting a cached copy.
-$json_url = API_URL . '1.1/legislator/' . $shortname . '.json';
-$json = get_content($json_url);
+// Get the legislator.
+$legislator = Legislator::record($shortname);
 
-$debug_timing['JSON retrieved'] = microtime(true);
+$debug_timing['legislator retrieved'] = microtime(true);
 
-$legislator = json_decode($json);
-
-if ($json == false || $legislator == false || isset($legislator->error)) {
+if ($legislator === null) {
     http_response_code(404);
     include '404.php';
     exit();
 }
-
-// Cast this bill as an array, rather than an object, in which the array is wrapped as a result of
-// being stored in JSON.
-$legislator = (array) $legislator;
-
-// Externally, we call the shortname the "id," so rename that so it'll make sense here.
-$legislator['id'] = $legislator['rs_id'];
 
 // Get every video clip of this legislator speaking.
 $video_clips = Video::cached_person_clips((int) $legislator['id']);
@@ -439,10 +428,10 @@ if (isset($legislator['committees']) && (count($legislator['committees']) > 0)) 
     $i = 0;
     foreach ($legislator['committees'] as $committee) {
         $page_body .= '<a href="/committee/' . $legislator['chamber'] . '/'
-            . $committee->shortname . '/">' . $committee->name . '</a>';
-        if ($committee->position == 'chair') {
+            . $committee['shortname'] . '/">' . $committee['name'] . '</a>';
+        if ($committee['position'] == 'chair') {
             $page_body .= ' (Chair)';
-        } elseif ($committee->position == 'vice chair') {
+        } elseif ($committee['position'] == 'vice chair') {
             $page_body .= ' (Vice Chair)';
         }
         if ($i < count($legislator['committees']) - 1) {
@@ -477,7 +466,7 @@ if (!empty($legislator['website']) && (empty($legislator['date_ended']) || $webs
 if (!empty($legislator['activity']) && IN_SESSION == true) {
     $html_head .= '<script src="/js/vendor/chart.js/dist/chart.umd.js"></script>';
 
-    $activity_data = (array) $legislator['activity'];
+    $activity_data = $legislator['activity'];
     $activity_labels = array_keys($activity_data);
     $activity_values = array_values($activity_data);
 
@@ -862,7 +851,6 @@ if (isset($legislator['bills']) && count($legislator['bills']) > 0) {
     $year = 0;
     $i = 0;
     foreach ($legislator['bills'] as $bill) {
-        $bill = (array) $bill;
         $bills[$bill['year']][] = $bill;
     }
 
