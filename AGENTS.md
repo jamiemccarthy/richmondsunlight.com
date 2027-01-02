@@ -196,11 +196,12 @@ $json = get_content($json_url);  // CURL wrapper in functions.inc.php
 $bill = json_decode($json);
 ```
 
-Bill pages get the bill from `Bill2::record()` instead, without a request. The API must have
-whatever the site has, so:
-- A new public fact about a bill goes in `Bill2::record()`, not in a query in `bill.php`.
+Bill pages get the bill from `Bill2::record()` instead, and legislators' pages get the legislator
+from `Legislator::record()`, without a request. The API must have whatever the site has, so:
+- A new public fact about a bill or a legislator goes in its `record()`, not in a query in `bill.php`
+  or `legislator.php`.
 - Its fields are the API's: don't remove or rename one, or change its type, without meaning to change
-  the API. `BillRecordTest` lists them; add new ones there.
+  the API. `BillRecordTest` and `LegislatorRecordTest` list them; add new ones there.
 
 ### Caching Strategy
 
