@@ -302,10 +302,11 @@ class Legislator
         }
 
         /*
-         * Cache this legislator in Memcached.
+         * Cache this legislator in Memcached. Not everything that changes a legislator's record
+         * clears it (a new committee assignment doesn't, for instance), so keep it for only an hour.
          */
         if (MEMCACHED_SERVER != '') {
-            $mc->set('legislator-' . $id, serialize($legislator), (60 * 60 * 24));
+            $mc->set('legislator-' . $id, serialize($legislator), (60 * 60));
         }
 
         return $legislator;

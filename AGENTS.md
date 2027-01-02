@@ -206,7 +206,7 @@ whatever the site has, so:
 
 Memcached is used extensively:
 - Bill IDs by number (24 hours)
-- Legislator data (24 hours)
+- Legislator data (1 hour)
 - User sessions (session duration)
 - Templates (24 hours)
 - User recommendations (30 minutes)
