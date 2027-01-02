@@ -145,6 +145,100 @@ class Legislator
     } // end method "getid"
 
     /**
+     * Everything that the API publishes about a legislator (rs-api's 1.1/legislator.php), which
+     * their page needs too: their info(), the bills they've introduced, and how many votes they've
+     * cast each day this session. Here, "id" is their people.id, which the API calls "rs_id" (its
+     * "id" is their shortname).
+     *
+     * @param string $shortname Legislator shortname slug (e.g. rcdeeds).
+     *
+     * @return array|null The legislator, or null if there's no such legislator.
+     */
+    public static function record(string $shortname): ?array
+    {
+        // (MySQL would find "RCDeeds", too.)
+        if (!preg_match('/^[a-z0-9-]{3,30}$/D', $shortname)) {
+            return null;
+        }
+
+        $legislators = new self();
+        $id = $legislators->getid($shortname);
+        if ($id === false) {
+            return null;
+        }
+
+        $legislator = $legislators->info($id);
+        if ($legislator === false) {
+            return null;
+        }
+        $legislator['district'] = isset($legislator['district']) ? (string) $legislator['district'] : null;
+        $legislator['chamber'] = strtolower((string) $legislator['chamber']);
+        $legislator['party'] = strtoupper((string) $legislator['party']);
+
+        $bills = self::bills((int) $id);
+        if (count($bills) > 0) {
+            $legislator['bills'] = $bills;
+        }
+
+        $activity = (new Statistics())->legislator_activity((int) $id);
+        if ($activity !== false) {
+            $legislator['activity'] = $activity;
+        }
+
+        return $legislator;
+    }
+
+    /**
+     * The bills that a legislator has introduced as their chief patron, most recent year first.
+     *
+     * @param int $id The legislator's people.id.
+     *
+     * @return list<array<string, mixed>> Each bill's id, number, catch_line, date_introduced, name
+     *                                    (of the last committee it was in), year, status, and url.
+     */
+    private static function bills(int $id): array
+    {
+        $sql = 'SELECT
+                    bills.id,
+                    bills.number,
+                    bills.catch_line,
+                    DATE_FORMAT(bills.date_introduced, "%M %d, %Y") AS date_introduced,
+                    committees.name,
+                    sessions.year,
+                        (
+                        SELECT status
+                        FROM bills_status
+                        WHERE bill_id = bills.id
+                        ORDER BY date DESC, id DESC
+                        LIMIT 1
+                        ) AS status
+                FROM bills
+                LEFT JOIN sessions
+                    ON bills.session_id = sessions.id
+                LEFT JOIN committees
+                    ON bills.last_committee_id = committees.id
+                WHERE bills.chief_patron_id = ?
+                ORDER BY
+                    sessions.year DESC,
+                    SUBSTRING(bills.number FROM 1 FOR 2) ASC,
+                    CAST(LPAD(SUBSTRING(bills.number FROM 3), 4, "0") AS unsigned) ASC';
+        $result = mysqli_execute_query($GLOBALS['db'], $sql, [$id]);
+        if ($result === false) {
+            return [];
+        }
+
+        $bills = [];
+        while ($bill = mysqli_fetch_assoc($result)) {
+            $bill['url'] = 'https://www.richmondsunlight.com/bill/' . $bill['year'] . '/' . $bill['number'] . '/';
+            $bill['number'] = strtolower($bill['number']);
+            $bill['year'] = (string) $bill['year'];
+            $bills[] = $bill;
+        }
+
+        return $bills;
+    }
+
+    /**
      * Retrieve detailed information about a legislator, with caching support.
      *
      * @param int|string $id Representative identifier.
